@@ -44,6 +44,8 @@ nmap -p 22 192.168.56.101
 
 First result: 22/tcp filtered ssh — the port was not reachable from Kali even though sshd was confirmed listening on 0.0.0.0:22.
 
+![Nmap scan showing port 22 filtered](screenshots/11_kali_nmap_filtered.png)
+
 ### 1.4 Finding and fixing the firewall block
 
 sudo ufw status verbose
@@ -55,10 +57,14 @@ Fix applied (scoped to the lab network only, not open to the world):
 sudo ufw allow from 192.168.56.0/24 to any port 22 proto tcp
 
 
+![UFW rule allowing SSH from the lab network](screenshots/13_ubuntu_ufw_rule_added.png)
+
 Re-scanning from Kali confirmed the fix:
 
 22/tcp open ssh
 
+
+![Nmap confirming port 22 is now open](screenshots/14_kali_nmap_open.png)
 
 This was an unplanned but valuable finding: it demonstrates that a real firewall configuration step is required before any SSH-facing service is reachable, even inside a private lab network.
 
@@ -92,12 +98,16 @@ Result:
 Hydra finished at 2026-11-26 00:34:52
 
 
+![Hydra successfully finding the password](screenshots/15_kali_hydra_attack_result.png)
+
 Hydra ran all 7 candidate passwords as parallel SSH sessions (default 7 tasks) and found the valid credential in about 3 seconds.
 
 ## Part 3 — Log analysis (victim side)
 
 sudo journalctl -u ssh --since "2026-11-26 00:34:00" --until "2026-11-26 00:35:30" --no-pager
 
+
+![Ubuntu journalctl logs showing the attack](screenshots/16_ubuntu_attack_logs_journalctl.png)
 
 ### Key findings
 
@@ -108,7 +118,7 @@ sudo journalctl -u ssh --since "2026-11-26 00:34:00" --until "2026-11-26 00:35:3
 
 srclimit_penalise: 192.168.56.102/32: activating ipv4 penalty of 20 seconds for penalty: failed authentication
 
-OpenSSH's built-in PerSourcePenalties feature detected the repeated failures from a single source and throttled that IP for 20 seconds — without any additional tool such as fail2ban installed.
+  OpenSSH's built-in PerSourcePenalties feature detected the repeated failures from a single source and throttled that IP for 20 seconds — without any additional tool such as fail2ban installed.
 - PAM vs. sshd correlation: each failed attempt produced two related log lines — pam_unix(sshd:auth): authentication failure (from the generic Linux authentication layer, PAM) and Failed password ... ssh2 (from sshd's own SSH-protocol layer). These are two log sources describing the same event, not two separate attempts — the same correlation principle learned in CyberLab 04.
 
 ## Part 4 — Automated detection script
@@ -126,24 +136,25 @@ journalctl -u ssh --since "$SINCE" --until "$UNTIL" --no-pager
 done
 
 
-### Test 1 — Positive case (attack window)
+### Test 1 — Positive case (attack window) and Test 2 — Negative/control case
 
 sudo ./ssh_bruteforce_check.sh "2026-11-26 00:34:00" "2026-11-26 00:35:30"
 
 [ALERTA] Posible fuerza bruta SSH desde 192.168.56.102 — 6 intentos fallidos
 
-
-### Test 2 — Negative/control case (legitimate login window)
-
 sudo ./ssh_bruteforce_check.sh "2026-11-25 09:48:00" "2026-11-25 09:49:30"
 
 No output — no Failed password events occurred in that window (a single successful login), so no alert was raised. This confirms the script does not produce false positives against normal authentication traffic.
+
+![Detection script raising an alert, and staying silent on the control case](screenshots/20_ubuntu_script_alert_detected.png)
 
 ### Test 3 — Default window (no arguments)
 
 sudo ./ssh_bruteforce_check.sh
 
 Defaults to the last 10 minutes, making the tool usable for quick manual checks without calculating timestamps by hand.
+
+![Detection script running with its default time window](screenshots/22_ubuntu_script_default_and_control_tests_b.png)
 
 ## Conclusion
 The attack produced a clear, repeatable signature in the systemd journal: a burst of Failed password events from a single source IP within seconds, followed by OpenSSH's own rate-limiting response. Manually reviewing journalctl confirmed this pattern, and the ssh_bruteforce_check.sh script automated the same detection logic — correctly flagging the attack window while staying silent during normal login activity.
