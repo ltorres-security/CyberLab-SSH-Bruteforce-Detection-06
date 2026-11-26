@@ -14,7 +14,7 @@ This lab extends CyberLab 04 (SSH Authentication), which analyzed a single succe
 
 | Role | VM | OS | IP (host-only) | RAM | vCPUs |
 |---|---|---|---|---|---|
-| Victim | CyberLab-Ubuntu | Ubuntu 25.04 "Plucky Puffin" (64-bit) | 192.168.56.101 | 6144 MB | 4 |
+| Victim | CyberLab-Ubuntu | Ubuntu 26.04.1 LTS (64-bit) | 192.168.56.101 | 6144 MB | 4 |
 | Attacker | Kali | Kali Linux 2026.3 (VirtualBox amd64) | 192.168.56.102 | 4096 MB | 2 |
 
 **Network:** Both VMs have two adapters — Adapter 1 in NAT (internet access) and Adapter 2 on a VirtualBox Host-Only Adapter, isolating all attack traffic from the internet and from the host's real network.
